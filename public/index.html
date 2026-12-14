@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pulse</title>
+<meta name="theme-color" content="#0b0d12">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<style>
+:root{--bg:#0b0d12;--card:#141821;--line:#232938;--text:#e7eaf2;--mute:#8b93a7;--acc:#6ee7b7;--warn:#fbbf24;--err:#f87171}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:22px;margin:0}h1 span{color:var(--acc)}
+button,select,input,textarea{font:inherit;color:var(--text);background:#0f121a;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#052e1f;border-color:var(--acc);font-weight:600}
+input,textarea{min-width:0}
+.tabs{display:flex;gap:6px;margin:8px 0 16px}
+.tabs button.on{border-color:var(--acc);color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.row input{flex:1 1 200px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card h3{margin:0;font-size:16px}
+.tools{display:flex;gap:4px;flex-wrap:wrap}
+.tools button,.tools select{padding:3px 8px;font-size:13px}
+.pill{background:var(--acc);color:#052e1f;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px}
+.meta{color:var(--mute);font-size:12px;margin:6px 0}
+.err{color:var(--err)}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{padding:8px 0;border-top:1px solid var(--line)}
+li a{color:var(--text);text-decoration:none}li a:hover{text-decoration:underline}
+li small{display:block;color:var(--mute)}
+li.new{border-left:3px solid var(--acc);padding-left:8px}
+.summary{background:#0f121a;border:1px dashed var(--line);border-radius:10px;padding:8px 10px;white-space:pre-wrap;margin:6px 0;font-size:14px}
+.empty{color:var(--mute);padding:30px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+.task{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.task.done span{text-decoration:line-through;color:var(--mute)}
+.task span{flex:1;word-break:break-word}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:9;width:min(92vw,420px)}
+#toast div{background:#1d2330;border:1px solid var(--acc);border-radius:12px;padding:10px 14px}
+#answer{white-space:pre-wrap;margin-top:12px}
+.hide{display:none}
+.foot{color:var(--mute);font-size:12px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Pulse <span>●</span></h1>
+    <div class="tools">
+      <button id="notifBtn">🔔 Enable alerts</button>
+      <button id="exportBtn">⬇ Backup</button>
+      <button id="importBtn">⬆ Restore</button>
+      <input type="file" id="importFile" accept="application/json" class="hide">
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button data-tab="news" class="on">📰 News</button>
+    <button data-tab="tasks">✅ Tasks & reminders</button>
+    <button data-tab="ask">✨ Ask AI</button>
+  </div>
+
+  <section id="tab-news">
+    <div class="row">
+      <input id="topicIn" placeholder="Add a topic, e.g. AI news, Punjab, Bitcoin, Formula 1…" maxlength="120">
+      <select id="topicEvery"></select>
+      <button class="primary" id="topicAdd">Add topic</button>
+    </div>
+    <div id="topics" class="grid"></div>
+  </section>
+
+  <section id="tab-tasks" class="hide">
+    <div class="two">
+      <div class="card">
+        <h3>To-do</h3>
+        <div class="row" style="margin-top:10px">
+          <input id="todoIn" placeholder="New task…" maxlength="200">
+          <button class="primary" id="todoAdd">Add</button>
+        </div>
+        <div id="todos"></div>
+      </div>
+      <div class="card">
+        <h3>Reminders</h3>
+        <div class="row" style="margin-top:10px">
+          <input id="remText" placeholder="Remind me to…" maxlength="200">
+          <input id="remNum" type="number" min="1" value="30" style="flex:0 0 80px">
+          <select id="remUnit"><option value="1">minutes</option><option value="60">hours</option><option value="1440">days</option></select>
+          <button class="primary" id="remAdd">Set</button>
+        </div>
+        <div id="reminders"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-ask" class="hide">
+    <div class="card">
+      <textarea id="askIn" rows="4" style="width:100%" placeholder="Ask anything…"></textarea>
+      <div class="row" style="margin:10px 0 0"><button class="primary" id="askBtn">Ask</button><span id="askStatus" class="meta"></span></div>
+      <div id="answer"></div>
+    </div>
+  </section>
+
+  <p class="foot">Your topics and tasks are stored in this browser. Alerts fire while Pulse is open (a pinned tab or the installed app). Use ⬇ Backup to move your data to another device.</p>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const KEY = 'pulse:v1';
+const INTERVALS = [[15,'every 15 min'],[30,'every 30 min'],[60,'every hour'],[180,'every 3 hours'],[360,'every 6 hours'],[720,'every 12 hours'],[1440,'daily']];
+const blank = () => ({ topics: [], todos: [], reminders: [] });
+let AI = { enabled: false, locked: false };
+
+function load() {
+  try {
+    const s = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}'));
+    s.topics.forEach((t) => (t.loading = false));
+    return s;
+  } catch { return blank(); }
+}
+let S = load();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ago(ts) {
+  const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  if (m < 1440) return Math.round(m / 60) + ' h ago';
+  return Math.round(m / 1440) + ' d ago';
+}
+function toast(msg) {
+  const d = document.createElement('div');
+  d.textContent = msg;
+  $('#toast').appendChild(d);
+  setTimeout(() => d.remove(), 6000);
+}
+async function notify(title, body, url) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) return reg.showNotification(title, { body, icon: '/icon-192.png', data: { url: url || '/' } });
+  } catch {}
+  try { new Notification(title, { body }); } catch {}
+}
+
+/* ---------- news ---------- */
+async function refreshTopic(t) {
+  const first = !t.last;
+  t.loading = true; t.err = '';
+  renderTopics();
+  try {
+    const r = await fetch('/api/news?q=' + encodeURIComponent(t.name));
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    const seen = new Set(t.seen || []);
+    const prev = new Map((t.items || []).map((i) => [i.link, i]));
+    const fresh = j.items.filter((i) => !seen.has(i.link));
+    t.items = j.items.map((i) => ({ ...i, isNew: !seen.has(i.link) || !!prev.get(i.link)?.isNew }));
+    t.seen = [...fresh.map((i) => i.link), ...(t.seen || [])].slice(0, 300);
+    t.last = Date.now();
+    if (fresh.length && !first && !t.muted) {
+      toast(`📰 ${t.name}: ${fresh.length} new`);
+      notify(`📰 ${t.name} (${fresh.length} new)`, fresh.slice(0, 3).map((i) => '• ' + i.title).join('\n'), fresh[0].link);
+    }
+  } catch (e) {
+    t.err = 'Could not fetch: ' + e.message;
+    t.last = Date.now() - Math.max(0, t.every - 5) * 60000; // retry in ~5 min
+  } finally {
+    t.loading = false; save(); render();
+  }
+}
+
+function renderTopics() {
+  const el = $('#topics');
+  if (!S.topics.length) {
+    el.innerHTML = '<div class="empty" style="grid-column:1/-1">No topics yet. Add one above — it will be checked automatically on the schedule you pick.</div>';
+    return;
+  }
+  el.innerHTML = S.topics.map((t) => {
+    const n = (t.items || []).filter((i) => i.isNew).length;
+    const status = t.loading ? 'Fetching…' : t.err ? `<span class="err">${esc(t.err)}</span>` : t.last ? 'Updated ' + ago(t.last) : 'Not fetched yet';
+    return `<section class="card" data-id="${t.id}">
+      <header><h3>${esc(t.name)}${n ? `<span class="pill">${n} new</span>` : ''}</h3>
+      <div class="tools">
+        <select data-act="every">${INTERVALS.map(([m, l]) => `<option value="${m}" ${m === t.every ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button data-act="refresh" title="Refresh now">⟳</button>
+        ${AI.enabled ? '<button data-act="sum" title="AI summary">✨</button>' : ''}
+        <button data-act="read" title="Mark all read">✓</button>
+        <button data-act="mute" title="Alerts on/off">${t.muted ? '🔕' : '🔔'}</button>
+        <button data-act="del" title="Delete">🗑</button>
+      </div></header>
+      <div class="meta">${status}</div>
+      ${t.summary ? `<div class="summary">${esc(t.summary)}</div>` : ''}
+      <ul>${(t.items || []).map((i, k) => `<li class="${i.isNew ? 'new' : ''}"><a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" data-act="open" data-i="${k}">${esc(i.title)}</a><small>${esc(i.source || '')}${i.date ? ' · ' + ago(Date.parse(i.date)) : ''}</small></li>`).join('')}</ul>
+    </section>`;
+  }).join('');
+}
+
+$('#topics').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.tagName === 'SELECT') return;
+  const card = b.closest('[data-id]');
+  const t = S.topics.find((x) => x.id === card.dataset.id);
+  if (!t) return;
+  const act = b.dataset.act;
+  if (act === 'open') { const it = t.items[+b.dataset.i]; if (it) { it.isNew = false; save(); setTimeout(render, 50); } return; }
+  if (act === 'refresh') return refreshTopic(t);
+  if (act === 'read') (t.items || []).forEach((i) => (i.isNew = false));
+  if (act === 'mute') t.muted = !t.muted;
+  if (act === 'del') { if (!confirm(`Delete "${t.name}"?`)) return; S.topics = S.topics.filter((x) => x !== t); }
+  if (act === 'sum') return summarize(t);
+  save(); render();
+});
+$('#topics').addEventListener('change', (e) => {
+  if (e.target.dataset.act !== 'every') return;
+  const t = S.topics.find((x) => x.id === e.target.closest('[data-id]').dataset.id);
+  if (t) { t.every = +e.target.value; save(); toast(`⏱ ${t.name}: ${e.target.selectedOptions[0].text}`); }
+});
+
+function addTopic() {
+  const name = $('#topicIn').value.trim();
+  if (!name) return;
+  if (S.topics.some((t) => t.name.toLowerCase() === name.toLowerCase())) return toast('Already following that topic');
+  const t = { id: uid(), name, every: +$('#topicEvery').value, last: 0, seen: [], items: [] };
+  S.topics.unshift(t);
+  $('#topicIn').value = '';
+  save(); render(); refreshTopic(t);
+}
+$('#topicAdd').onclick = addTopic;
+$('#topicIn').addEventListener('keydown', (e) => e.key === 'Enter' && addTopic());
+$('#topicEvery').innerHTML = INTERVALS.map(([m, l]) => `<option value="${m}" ${m === 60 ? 'selected' : ''}>${l}</option>`).join('');
+
+/* ---------- tasks & reminders ---------- */
+function renderTasks() {
+  $('#todos').innerHTML = S.todos.length
+    ? S.todos.map((t) => `<div class="task ${t.done ? 'done' : ''}" data-id="${t.id}"><input type="checkbox" ${t.done ? 'checked' : ''} data-act="tick"><span>${esc(t.text)}</span><button data-act="rm">✕</button></div>`).join('')
+    : '<div class="meta" style="margin-top:10px">Nothing to do 🎉</div>';
+  const rs = [...S.reminders].sort((a, b) => a.at - b.at);
+  $('#reminders').innerHTML = rs.length
+    ? rs.map((r) => `<div class="task ${r.fired ? 'done' : ''}" data-id="${r.id}"><span>${esc(r.text)}<br><small class="meta">${r.fired ? 'done · ' : ''}${new Date(r.at).toLocaleString()}</small></span><button data-act="rm">✕</button></div>`).join('')
+    : '<div class="meta" style="margin-top:10px">No reminders.</div>';
+}
+function addTodo() { const v = $('#todoIn').value.trim(); if (!v) return; S.todos.unshift({ id: uid(), text: v, done: false }); $('#todoIn').value = ''; save(); render(); }
+$('#todoAdd').onclick = addTodo;
+$('#todoIn').addEventListener('keydown', (e) => e.key === 'Enter' && addTodo());
+function addRem() {
+  const text = $('#remText').value.trim(); const n = +$('#remNum').value;
+  if (!text || !(n > 0)) return;
+  S.reminders.push({ id: uid(), text, at: Date.now() + n * +$('#remUnit').value * 60000, fired: false });
+  $('#remText').value = ''; save(); render(); toast('⏰ Reminder set');
+}
+$('#remAdd').onclick = addRem;
+$('#remText').addEventListener('keydown', (e) => e.key === 'Enter' && addRem());
+$('#tab-tasks').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.closest('[data-id]').dataset.id;
+  if (b.dataset.act === 'tick') { const t = S.todos.find((x) => x.id === id); t.done = !t.done; }
+  if (b.dataset.act === 'rm') { S.todos = S.todos.filter((x) => x.id !== id); S.reminders = S.reminders.filter((x) => x.id !== id); }
+  save(); render();
+});
+
+/* ---------- AI ---------- */
+async function askAI(q) {
+  const headers = { 'content-type': 'application/json' };
+  if (AI.locked) {
+    let k = localStorage.getItem('pulse:key');
+    if (!k) { k = prompt('Access key (ACCESS_KEY from Vercel):') || ''; localStorage.setItem('pulse:key', k); }
+    headers['x-access-key'] = k;
+  }
+  const r = await fetch('/api/ask', { method: 'POST', headers, body: JSON.stringify({ q }) });
+  const j = await r.json();
+  if (r.status === 401) localStorage.removeItem('pulse:key');
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j.answer;
+}
+async function summarize(t) {
+  const titles = (t.items || []).slice(0, 10).map((i) => '- ' + i.title).join('\n');
+  if (!titles) return toast('Nothing to summarize yet');
+  toast('✨ Summarizing…');
+  try { t.summary = await askAI(`Summarize what is going on with "${t.name}" in 3-4 short bullet points based on these headlines:\n${titles}`); save(); render(); }
+  catch (e) { toast('AI: ' + e.message); }
+}
+$('#askBtn').onclick = async () => {
+  const q = $('#askIn').value.trim(); if (!q) return;
+  $('#askStatus').textContent = 'Thinking…'; $('#answer').textContent = '';
+  try { $('#answer').textContent = await askAI(q); $('#askStatus').textContent = ''; }
+  catch (e) { $('#askStatus').textContent = ''; $('#answer').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+fetch('/api/ask').then((r) => r.json()).then((j) => { AI = j; render(); }).catch(() => {});
+
+/* ---------- alerts, tabs, backup ---------- */
+function notifState() {
+  const b = $('#notifBtn');
+  if (!('Notification' in window)) { b.textContent = 'Alerts unsupported'; b.disabled = true; return; }
+  b.textContent = Notification.permission === 'granted' ? '🔔 Alerts on' : Notification.permission === 'denied' ? '🔕 Alerts blocked' : '🔔 Enable alerts';
+}
+$('#notifBtn').onclick = async () => { if (Notification.permission === 'default') await Notification.requestPermission(); notifState(); if (Notification.permission === 'granted') notify('Pulse', 'Alerts are on ✅'); };
+document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
+  ['news', 'tasks', 'ask'].forEach((n) => $('#tab-' + n).classList.toggle('hide', n !== b.dataset.tab));
+}));
+$('#exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
+  a.download = 'pulse-backup.json'; a.click();
+};
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async (e) => {
+  try { S = Object.assign(blank(), JSON.parse(await e.target.files[0].text())); save(); render(); toast('Restored ✅'); }
+  catch { toast('Not a valid backup file'); }
+};
+
+/* ---------- scheduler ---------- */
+let busy = false;
+async function tick() {
+  if (busy) return; busy = true;
+  try {
+    const now = Date.now();
+    await Promise.all(S.topics.filter((t) => !t.loading && (!t.last || now - t.last >= t.every * 60000)).map(refreshTopic));
+    let fired = false;
+    for (const r of S.reminders) if (!r.fired && r.at <= now) { r.fired = true; fired = true; toast('⏰ ' + r.text); notify('⏰ Reminder', r.text); }
+    if (fired) { save(); render(); }
+  } finally { busy = false; }
+}
+function render() {
+  renderTopics(); renderTasks();
+  const n = S.topics.reduce((a, t) => a + (t.items || []).filter((i) => i.isNew).length, 0);
+  document.title = n ? `(${n}) Pulse` : 'Pulse';
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+notifState(); render(); tick();
+setInterval(tick, 30000);
+document.addEventListener('visibilitychange', () => !document.hidden && tick());
+setInterval(renderTopics, 60000);
+</script>
+</body>
+</html>
